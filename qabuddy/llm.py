@@ -1,10 +1,10 @@
 """Answer LLM: any OpenAI-compatible chat endpoint.
 
-Default is OpenRouter with a comma-separated list of free models
-(`LLM_MODEL=a:free,b:free,c:free`): free pools are shared and rate-limit or
-retire without notice, so the next model is tried when one 404s or exhausts its
-429 retries. Groq, OpenAI and Ollama work too. Only the retrieved sources are
-ever sent.
+Default is the Command Code provider (`https://api.commandcode.ai/provider/v1`)
+with `deepseek/deepseek-v4-flash` — the same key that logs the CLI in. OpenRouter
+with a comma-separated list (`LLM_MODEL=a:free,b:free,c:free`) is still supported:
+the next model is tried when one 404s or exhausts its 429 retries. Groq, OpenAI
+and Ollama work too. Only the retrieved sources are ever sent.
 """
 
 from __future__ import annotations
@@ -23,6 +23,8 @@ def _endpoint() -> tuple[str, dict[str, str]]:
     s = settings()
     if s.llm_provider == "groq":
         return "https://api.groq.com/openai/v1", {"Authorization": f"Bearer {s.groq_api_key}"}
+    if s.llm_provider == "commandcode":
+        return s.cmd_base_url.rstrip("/"), {"Authorization": f"Bearer {s.cmd_api_key}"}
     if s.llm_provider == "openrouter":
         return "https://openrouter.ai/api/v1", {
             "Authorization": f"Bearer {s.openrouter_api_key}",
@@ -42,6 +44,8 @@ def configured() -> bool:
     s = settings()
     if s.llm_provider == "groq":
         return bool(s.groq_api_key)
+    if s.llm_provider == "commandcode":
+        return bool(s.cmd_api_key)
     if s.llm_provider == "openrouter":
         return bool(s.openrouter_api_key)
     if s.llm_provider == "openai":

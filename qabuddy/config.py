@@ -5,7 +5,7 @@ The stack is pluggable so the same code runs locally and on Vercel:
   embeddings  openrouter (HTTP, default) | openai (any OpenAI-compatible root) | ollama
   vector DB   Pinecone (serverless, dense + sparse in one index)
   reranker    local (sentence-transformers) | jina (hosted) | none
-  answer LLM  openrouter | groq | openai | ollama
+  answer LLM  commandcode (default) | openrouter | groq | openai | ollama
 """
 
 from __future__ import annotations
@@ -90,8 +90,12 @@ class Settings:
     jina_api_key: str = field(default_factory=lambda: _env("JINA_API_KEY", ""))
 
     # ---- answer LLM ----
-    llm_provider: str = field(default_factory=lambda: _env("LLM_PROVIDER", "openrouter"))
-    llm_model: str = field(default_factory=lambda: _env("LLM_MODEL", "openai/gpt-oss-120b:free"))
+    llm_provider: str = field(default_factory=lambda: _env("LLM_PROVIDER", "commandcode"))
+    llm_model: str = field(default_factory=lambda: _env("LLM_MODEL", "deepseek/deepseek-v4-flash"))
+    # Command Code provider: OpenAI-compatible chat completions, same key the CLI
+    # stores in ~/.commandcode/auth.json (apiKey). DeepSeek V4 Flash by default.
+    cmd_api_key: str = field(default_factory=lambda: _env("CMD_API_KEY", ""))
+    cmd_base_url: str = field(default_factory=lambda: _env("CMD_BASE_URL", "https://api.commandcode.ai/provider/v1"))
     # Free reasoning models can spend the whole completion budget on hidden reasoning
     # and emit no answer at all. Capping it leaves room for content. 0 disables.
     llm_reasoning_max_tokens: int = field(default_factory=lambda: _int("LLM_REASONING_MAX_TOKENS", 800))

@@ -12,24 +12,24 @@ database — so the same code runs on your machine and as a Vercel Function:
 | Embeddings | OpenRouter `qwen/qwen3-embedding-4b`, Matryoshka-truncated to 1024-d | ~$0.02 / M tokens (whole corpus ≈ $0.003) |
 | Vector DB | Pinecone serverless, one index, dense + sparse per record | Free tier |
 | Reranker | Jina Reranker v2 (hosted) | Free 10M-token grant |
-| Answer LLM | OpenRouter free models (comma-separated fallback list) | **$0** |
+| Answer LLM | Command Code provider `deepseek/deepseek-v4-flash` (OpenAI-compatible) | Command Code plan |
 | Hosting | One Python FastAPI app on Vercel + React UI | Free / Pro |
 
-> Command Code cannot serve this app: its catalog has no embedding models and no
-> `/embeddings` endpoint, and its REST API is the headless `cmd -p` agent runner,
-> not an OpenAI-compatible chat endpoint.
+> Command Code serves the answer LLM through its OpenAI-compatible provider API
+> (`https://api.commandcode.ai/provider/v1`). It has no embedding models and no
+> `/embeddings` endpoint, so embeddings stay on OpenRouter.
 
 ## Quick start (local)
 
 ```bash
-cp .env.example .env      # then set OPENROUTER_API_KEY (+ PINECONE_API_KEY, JINA_API_KEY)
+cp .env.example .env      # then set CMD_API_KEY + OPENROUTER_API_KEY (embeddings) + PINECONE_API_KEY, JINA_API_KEY
 ./run.sh                  # installs deps, ingests if empty, builds the UI, serves :8300
 ```
 
 Windows (PowerShell):
 
 ```powershell
-Copy-Item .env.example .env   # fill in the keys
+Copy-Item .env.example .env   # fill in CMD_API_KEY + OPENROUTER_API_KEY (embeddings), PINECONE_API_KEY, JINA_API_KEY
 .\run.ps1
 ```
 
@@ -41,10 +41,13 @@ The first ingest embeds the whole corpus into Pinecone and auto-creates the inde
 
 1. Push this repo to GitHub, then **Vercel → Add New → Project → Import** it.
 2. In **Settings → Environment Variables**, add:
-   `OPENROUTER_API_KEY`, `PINECONE_API_KEY`, `PINECONE_INDEX`,
+   `CMD_API_KEY`, `LLM_PROVIDER=commandcode`, `LLM_MODEL=deepseek/deepseek-v4-flash`,
+   `OPENROUTER_API_KEY` (embeddings), `PINECONE_API_KEY`, `PINECONE_INDEX`,
    `EMBED_PROVIDER=openrouter`, `EMBED_MODEL=qwen/qwen3-embedding-4b`, `EMBED_DIM=1024`,
-   `LLM_PROVIDER=openrouter`, `LLM_MODEL=inclusionai/ling-3.0-flash-sante:free,cohere/north-mini-code:free`,
    `RERANK_PROVIDER=jina`, `JINA_API_KEY`.
+   `CMD_API_KEY` is the key the Command Code CLI already stores in
+   `~/.commandcode/auth.json` → `apiKey`; never commit it. If an older
+   `LLM_MODEL` (the retired OpenRouter `:free` list) is still set, replace it.
 3. Deploy. Vercel detects FastAPI (`pyproject.toml` → `qabuddy.vercel:app`), builds the
    UI, and serves the app from one function. Ingestion stays local
    (`python -m qabuddy ingest`); the hosted app only reads the shared Pinecone index.
@@ -60,7 +63,7 @@ INGEST (local)    data/ + Jira ─► source-aware chunkers ─► OpenRouter em
 
 ASK (local or Vercel)
   question ─► embed ─► Pinecone dense + sparse ─► client-side RRF ─► Jina rerank
-           ─► select (dedupe, per-source cap, quotas, token budget) ─► free LLM (SSE) ─► cited answer
+           ─► select (dedupe, per-source cap, quotas, token budget) ─► DeepSeek V4 Flash (SSE) ─► cited answer
 ```
 
 Two deliberate differences from a Qdrant-based design:
@@ -149,12 +152,13 @@ All settings live in `.env` (see `.env.example`): embeddings, Pinecone, reranker
 fallback list, retrieval knobs (`PREFETCH_K`, `RERANK_CANDIDATES`, `FINAL_K`,
 `CONTEXT_TOKENS`) and optional Jira credentials. Provider switches:
 `EMBED_PROVIDER=openrouter|openai|ollama`, `RERANK_PROVIDER=jina|local|none`,
-`LLM_PROVIDER=openrouter|groq|openai|ollama`.
+`LLM_PROVIDER=commandcode|openrouter|groq|openai|ollama` (default `commandcode`
+with `deepseek/deepseek-v4-flash`; set `CMD_API_KEY`).
 
 ## Known limits
 
-* Free OpenRouter models share an upstream pool and can be rate-limited; the LLM list
-  falls through to the next model on 404/429, but a busy pool can still make you wait.
+* The answer LLM runs on the Command Code provider with `deepseek/deepseek-v4-flash`;
+  a comma-separated `LLM_MODEL` list still falls through to the next id on 404/429.
 * Reasoning-style free models spend part of the token budget on hidden reasoning, so
   answers are slower (tens of seconds); the mode budgets are set generously for this.
 * Pinecone free tier: one serverless index, ~2 GB.

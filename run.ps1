@@ -9,7 +9,7 @@ Set-Location $PSScriptRoot
 
 if (-not (Test-Path .env)) {
   Copy-Item .env.example .env
-  Write-Host "Created .env from .env.example. Add OPENROUTER_API_KEY + PINECONE_API_KEY, then re-run."
+  Write-Host "Created .env from .env.example. Add CMD_API_KEY (answer LLM) + OPENROUTER_API_KEY (embeddings) + PINECONE_API_KEY, then re-run."
   exit 1
 }
 

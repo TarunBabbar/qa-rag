@@ -140,7 +140,9 @@ class ChatReq(BaseModel):
 
 def _require_llm() -> None:
     if not llm.configured():
-        raise HTTPException(503, f"The answer LLM is not configured. Set the API key for LLM_PROVIDER={settings().llm_provider} in .env.")
+        provider = settings().llm_provider
+        key = "CMD_API_KEY" if provider == "commandcode" else f"{provider.upper()}_API_KEY"
+        raise HTTPException(503, f"The answer LLM is not configured. Set {key} (LLM_PROVIDER={provider}) in the environment.")
 
 
 @app.post("/api/chat")

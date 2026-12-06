@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# QA Copilot, locally, in one command. No local services to run: embeddings and the
-# answer LLM are hosted on OpenRouter, vectors live in Pinecone, reranking is Jina.
+# QA Copilot, locally, in one command. No local services to run: embeddings are hosted
+# on OpenRouter, the answer LLM on Command Code (DeepSeek V4 Flash), vectors live in
+# Pinecone, reranking is Jina.
 #
 #   ./run.sh            install deps, ingest if the index is empty, build the UI, serve
 #   ./run.sh ingest     index changed files   (./run.sh ingest --full  rebuilds everything)
@@ -13,7 +14,7 @@ cd "$(dirname "$0")"
 PORT=$(grep -E '^PORT=' .env 2>/dev/null | cut -d= -f2 || true); PORT=${PORT:-8300}
 PY=.venv/bin/python
 
-[ -f .env ] || { cp .env.example .env; echo "Created .env from .env.example. Add OPENROUTER_API_KEY + PINECONE_API_KEY, then re-run."; exit 1; }
+[ -f .env ] || { cp .env.example .env; echo "Created .env from .env.example. Add CMD_API_KEY (answer LLM) + OPENROUTER_API_KEY (embeddings) + PINECONE_API_KEY, then re-run."; exit 1; }
 
 python_env() {
   [ -x "$PY" ] && return
